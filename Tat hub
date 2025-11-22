@@ -1,0 +1,328 @@
+-- Totally Accurate Tops Hub Script
+-- Made for Open Alpha version
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UIS = game:GetService("UserInputService")
+
+local plr = Players.LocalPlayer
+local char = plr.Character or plr.CharacterAdded:Wait()
+
+-- Settings
+local Settings = {
+    AutoLaunch = false,
+    AutoFarm = false,
+    AutoRebirth = false,
+    ESP = false,
+    SpeedBoost = false,
+    InfSpin = false
+}
+
+-- Create GUI
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "TATHub"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = game.CoreGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "Main"
+MainFrame.Size = UDim2.new(0, 300, 0, 350)
+MainFrame.Position = UDim2.new(0.5, -150, 0.5, -175)
+MainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 40)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+MainFrame.Parent = ScreenGui
+
+local Corner = Instance.new("UICorner")
+Corner.CornerRadius = UDim.new(0, 10)
+Corner.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, 0, 0, 40)
+Title.BackgroundColor3 = Color3.fromRGB(45, 45, 60)
+Title.BorderSizePixel = 0
+Title.Text = "🔥 TAT Hub 🔥"
+Title.TextColor3 = Color3.fromRGB(255, 255, 255)
+Title.TextSize = 20
+Title.Font = Enum.Font.GothamBold
+Title.Parent = MainFrame
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 10)
+TitleCorner.Parent = Title
+
+local ButtonHolder = Instance.new("ScrollingFrame")
+ButtonHolder.Size = UDim2.new(1, -20, 1, -50)
+ButtonHolder.Position = UDim2.new(0, 10, 0, 45)
+ButtonHolder.BackgroundTransparency = 1
+ButtonHolder.ScrollBarThickness = 4
+ButtonHolder.Parent = MainFrame
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0, 8)
+Layout.Parent = ButtonHolder
+
+-- Button Creator Function
+local function CreateToggle(name, callback)
+    local Btn = Instance.new("TextButton")
+    Btn.Size = UDim2.new(1, -10, 0, 35)
+    Btn.BackgroundColor3 = Color3.fromRGB(50, 50, 65)
+    Btn.BorderSizePixel = 0
+    Btn.Text = "  " .. name .. ": OFF"
+    Btn.TextColor3 = Color3.fromRGB(255, 100, 100)
+    Btn.TextSize = 14
+    Btn.Font = Enum.Font.GothamSemibold
+    Btn.TextXAlignment = Enum.TextXAlignment.Left
+    Btn.Parent = ButtonHolder
+    
+    local BtnCorner = Instance.new("UICorner")
+    BtnCorner.CornerRadius = UDim.new(0, 6)
+    BtnCorner.Parent = Btn
+    
+    local enabled = false
+    Btn.MouseButton1Click:Connect(function()
+        enabled = not enabled
+        Btn.Text = "  " .. name .. ": " .. (enabled and "ON" or "OFF")
+        Btn.TextColor3 = enabled and Color3.fromRGB(100, 255, 100) or Color3.fromRGB(255, 100, 100)
+        callback(enabled)
+    end)
+    
+    return Btn
+end
+
+-- ESP Function
+local function CreateESP(target)
+    if target:FindFirstChild("TATESP") then return end
+    
+    local Billboard = Instance.new("BillboardGui")
+    Billboard.Name = "TATESP"
+    Billboard.Size = UDim2.new(0, 100, 0, 40)
+    Billboard.StudsOffset = Vector3.new(0, 3, 0)
+    Billboard.AlwaysOnTop = true
+    Billboard.Parent = target
+    
+    local NameLabel = Instance.new("TextLabel")
+    NameLabel.Size = UDim2.new(1, 0, 1, 0)
+    NameLabel.BackgroundTransparency = 1
+    NameLabel.TextColor3 = Color3.fromRGB(255, 255, 0)
+    NameLabel.TextStrokeTransparency = 0.5
+    NameLabel.TextSize = 14
+    NameLabel.Font = Enum.Font.GothamBold
+    NameLabel.Parent = Billboard
+    
+    RunService.RenderStepped:Connect(function()
+        if target and target.Parent and Billboard.Parent then
+            local dist = (plr.Character and plr.Character:FindFirstChild("HumanoidRootPart")) 
+                and math.floor((plr.Character.HumanoidRootPart.Position - target.Position).Magnitude) or 0
+            NameLabel.Text = "Top [" .. dist .. "m]"
+        end
+    end)
+end
+
+local function RemoveESP()
+    for _, v in pairs(workspace:GetDescendants()) do
+        if v.Name == "TATESP" then
+            v:Destroy()
+        end
+    end
+end
+
+-- Find game remotes/functions
+local function FindRemote(name)
+    for _, v in pairs(RS:GetDescendants()) do
+        if v.Name:lower():find(name:lower()) and (v:IsA("RemoteEvent") or v:IsA("RemoteFunction")) then
+            return v
+        end
+    end
+    return nil
+end
+
+-- Create Toggles
+CreateToggle("Auto Launch", function(state)
+    Settings.AutoLaunch = state
+    while Settings.AutoLaunch do
+        pcall(function()
+            local launchRemote = FindRemote("launch") or FindRemote("spin") or FindRemote("start")
+            if launchRemote then
+                if launchRemote:IsA("RemoteEvent") then
+                    launchRemote:FireServer()
+                else
+                    launchRemote:InvokeServer()
+                end
+            end
+            -- Try clicking launch button if exists
+            for _, v in pairs(plr.PlayerGui:GetDescendants()) do
+                if v:IsA("TextButton") and v.Text:lower():find("launch") then
+                    firesignal(v.MouseButton1Click)
+                end
+            end
+        end)
+        task.wait(0.5)
+    end
+end)
+
+CreateToggle("Auto Farm", function(state)
+    Settings.AutoFarm = state
+    while Settings.AutoFarm do
+        pcall(function()
+            -- Auto collect coins/rewards
+            for _, v in pairs(workspace:GetDescendants()) do
+                if v:IsA("TouchTransmitter") and v.Parent then
+                    local part = v.Parent
+                    if part.Name:lower():find("coin") or part.Name:lower():find("reward") or part.Name:lower():find("collect") then
+                        firetouchinterest(char.HumanoidRootPart, part, 0)
+                        task.wait()
+                        firetouchinterest(char.HumanoidRootPart, part, 1)
+                    end
+                end
+            end
+            -- Fire any farm/collect remotes
+            local farmRemote = FindRemote("collect") or FindRemote("reward") or FindRemote("claim")
+            if farmRemote then
+                if farmRemote:IsA("RemoteEvent") then
+                    farmRemote:FireServer()
+                else
+                    farmRemote:InvokeServer()
+                end
+            end
+        end)
+        task.wait(0.1)
+    end
+end)
+
+CreateToggle("Auto Rebirth", function(state)
+    Settings.AutoRebirth = state
+    while Settings.AutoRebirth do
+        pcall(function()
+            local rebirthRemote = FindRemote("rebirth") or FindRemote("prestige") or FindRemote("reset")
+            if rebirthRemote then
+                if rebirthRemote:IsA("RemoteEvent") then
+                    rebirthRemote:FireServer()
+                else
+                    rebirthRemote:InvokeServer()
+                end
+            end
+            -- Try clicking rebirth button
+            for _, v in pairs(plr.PlayerGui:GetDescendants()) do
+                if v:IsA("TextButton") and (v.Text:lower():find("rebirth") or v.Text:lower():find("prestige")) then
+                    firesignal(v.MouseButton1Click)
+                end
+            end
+        end)
+        task.wait(1)
+    end
+end)
+
+CreateToggle("Top ESP", function(state)
+    Settings.ESP = state
+    if state then
+        for _, v in pairs(workspace:GetDescendants()) do
+            if v.Name:lower():find("top") or v.Name:lower():find("beyblade") or v.Name:lower():find("spinner") then
+                if v:IsA("BasePart") or v:IsA("Model") then
+                    CreateESP(v:IsA("Model") and v.PrimaryPart or v)
+                end
+            end
+        end
+        workspace.DescendantAdded:Connect(function(v)
+            if Settings.ESP and (v.Name:lower():find("top") or v.Name:lower():find("spinner")) then
+                task.wait(0.1)
+                if v:IsA("BasePart") then
+                    CreateESP(v)
+                end
+            end
+        end)
+    else
+        RemoveESP()
+    end
+end)
+
+CreateToggle("Speed Boost", function(state)
+    Settings.SpeedBoost = state
+    if state then
+        if char:FindFirstChild("Humanoid") then
+            char.Humanoid.WalkSpeed = 50
+        end
+    else
+        if char:FindFirstChild("Humanoid") then
+            char.Humanoid.WalkSpeed = 16
+        end
+    end
+end)
+
+CreateToggle("Infinite Spin (Client)", function(state)
+    Settings.InfSpin = state
+    while Settings.InfSpin do
+        pcall(function()
+            -- Try to find and boost spin values
+            for _, v in pairs(workspace:GetDescendants()) do
+                if v:IsA("NumberValue") or v:IsA("IntValue") then
+                    if v.Name:lower():find("spin") or v.Name:lower():find("power") or v.Name:lower():find("stamina") then
+                        v.Value = 999999
+                    end
+                end
+            end
+            -- Check player data too
+            if plr:FindFirstChild("leaderstats") then
+                for _, v in pairs(plr.leaderstats:GetChildren()) do
+                    if v.Name:lower():find("spin") or v.Name:lower():find("power") then
+                        v.Value = 999999
+                    end
+                end
+            end
+        end)
+        task.wait(0.5)
+    end
+end)
+
+-- Close Button
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -35, 0, 5)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(255, 80, 80)
+CloseBtn.BorderSizePixel = 0
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.TextSize = 16
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.Parent = MainFrame
+
+local CloseCorner = Instance.new("UICorner")
+CloseCorner.CornerRadius = UDim.new(0, 6)
+CloseCorner.Parent = CloseBtn
+
+local guiOpen = true
+CloseBtn.MouseButton1Click:Connect(function()
+    guiOpen = not guiOpen
+    MainFrame.Visible = guiOpen
+end)
+
+-- Toggle GUI with Right Shift
+UIS.InputBegan:Connect(function(input, processed)
+    if processed then return end
+    if input.KeyCode == Enum.KeyCode.RightShift then
+        guiOpen = not guiOpen
+        MainFrame.Visible = guiOpen
+    end
+end)
+
+-- Character respawn handler
+plr.CharacterAdded:Connect(function(newChar)
+    char = newChar
+    if Settings.SpeedBoost and char:FindFirstChild("Humanoid") then
+        char.Humanoid.WalkSpeed = 50
+    end
+end)
+
+-- Notification
+game.StarterGui:SetCore("SendNotification", {
+    Title = "TAT Hub Loaded",
+    Text = "Press Right Shift to toggle GUI",
+    Duration = 5
+})
+
+print("✅ Totally Accurate Tops Hub Loaded!")
+print("🎮 Press Right Shift to toggle GUI")
